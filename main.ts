@@ -169,10 +169,14 @@ function buyOrders(state: BarsState, symbols: string[], room: number): BuyInput[
   if (list.length === 0) return out;
   const slice = state.cash / BigInt(list.length);
   if (slice <= 0n) return out;
+  // Never let one symbol take more than 35% of cash in a single reply: keeps the
+  // book diversified even when only one name qualifies.
+  const cashCap = (state.cash * 35n) / 100n;
   for (const symbol of list) {
     if (out.length >= room) break;
     const weight = state.weightRoom(symbol);
-    const amount = slice < weight ? slice : weight;
+    let amount = slice < weight ? slice : weight;
+    if (amount > cashCap) amount = cashCap;
     if (amount <= 0n || amount < minNotional) continue;
     out.push({ side: 'buy', symbol, notional_quote_units: amount, max_slippage_bps: SLIPPAGE_BPS });
     lastBoughtSeq.set(symbol, state.seq);
